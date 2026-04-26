@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#F5F5F4">
+<title>会議アジェンダ生成 - 時間配分を可視化して印刷</title>
+<meta name="description" content="トピック＋分配分を入力するだけで、開始時刻からの時系列アジェンダを生成。印刷対応。">
+<meta property="og:title" content="会議アジェンダ生成">
+<meta property="og:description" content="トピック＋分配分を入力するだけで、開始時刻からの時系列アジェンダを生成。印刷対応。">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#F5F5F4; --surface:#FFFFFF; --surface-2:#EFEEEC; --surface-3:#E7E5E4;
+  --border:#D6D3D1; --border-strong:#A8A29E;
+  --text:#0A0A0A; --text-2:#262626; --dim:#57534E; --dim-2:#78716C;
+  --success:#047857; --danger:#B91C1C; --warning:#B45309;
+  --radius-sm:4px; --radius:6px; --radius-lg:10px;
+  --duration:160ms; --ease:cubic-bezier(0.2,0,0,1);
+  --font-sans:"Inter","Noto Sans JP",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-num:"JetBrains Mono","Inter",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --tap:48px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+html,body{background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-0.005em;overscroll-behavior-y:none}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding-top:var(--safe-top);padding-bottom:var(--safe-bottom)}
+button{font-family:inherit;font-size:inherit;cursor:pointer;background:none;border:none;color:inherit}
+input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+.tnum{font-variant-numeric:tabular-nums}
+.app{flex:1;display:flex;flex-direction:column;max-width:680px;width:100%;margin:0 auto;padding:clamp(12px,4vw,20px) clamp(16px,5vw,28px) 64px}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:4px 0 clamp(20px,5vw,32px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:13px;letter-spacing:-0.01em}
+.brand-mark{width:28px;height:28px;border-radius:var(--radius-sm);background:var(--text);color:var(--bg);display:grid;place-items:center;font-size:13px;font-weight:700;font-family:var(--font-num);letter-spacing:-0.02em}
+.brand-meta{font-family:var(--font-mono);font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:0.06em;margin-left:2px}
+.icon-btn{width:var(--tap);height:var(--tap);display:grid;place-items:center;border-radius:var(--radius);color:var(--dim);transition:background var(--duration) var(--ease),color var(--duration) var(--ease);-webkit-tap-highlight-color:transparent}
+.icon-btn:hover{background:var(--surface-2);color:var(--text)}
+.icon-btn:active{background:var(--surface-3)}
+.icon-btn svg{width:18px;height:18px}
+.hero{margin-bottom:clamp(24px,6vw,32px)}
+.hero-eyebrow{font-family:var(--font-mono);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:0.12em;color:var(--dim);margin-bottom:12px;display:inline-flex;align-items:center;gap:8px}
+.hero-eyebrow::before{content:"";width:18px;height:1px;background:var(--border-strong)}
+.hero h1{font-size:clamp(26px,6.5vw,32px);font-weight:800;letter-spacing:-0.035em;line-height:1.1;margin-bottom:10px}
+.hero p{font-size:clamp(13px,3.6vw,14px);color:var(--dim);max-width:48ch;line-height:1.6}
+.field{margin-bottom:18px}
+.field-label{display:flex;align-items:baseline;justify-content:space-between;font-family:var(--font-mono);font-size:11px;font-weight:500;color:var(--dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em}
+.field-hint{font-family:var(--font-mono);font-size:11px;color:var(--dim-2);margin-top:8px}
+.input-wrap{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);transition:border-color var(--duration) var(--ease)}
+.input-wrap:focus-within{border-color:var(--text)}
+.input-wrap input,.input-wrap select{width:100%;height:var(--tap);padding:0 14px;border:none;background:transparent;outline:none;font-size:15px;font-weight:500;font-family:var(--font-sans);letter-spacing:-0.01em}
+.input-wrap.num input{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-weight:600;font-size:16px}
+.textarea{width:100%;min-height:160px;padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-family:var(--font-mono);font-size:13px;line-height:1.55;outline:none;resize:vertical;transition:border-color var(--duration) var(--ease)}
+.textarea:focus{border-color:var(--text)}
+.btn{width:100%;min-height:52px;padding:0 20px;border-radius:var(--radius);font-size:15px;font-weight:600;letter-spacing:-0.01em;display:inline-flex;align-items:center;justify-content:center;gap:10px;transition:background var(--duration) var(--ease),border-color var(--duration) var(--ease),color var(--duration) var(--ease),transform 80ms var(--ease);user-select:none;-webkit-tap-highlight-color:transparent;font-family:var(--font-sans)}
+.btn:active{transform:scale(0.985)}
+.btn:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+.btn-primary{background:var(--text);color:var(--bg)}
+.btn-primary:hover{background:var(--text-2)}
+.btn-secondary{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{background:var(--surface-2);border-color:var(--border-strong)}
+.btn-ghost{background:transparent;color:var(--dim);min-height:40px;font-size:13px}
+.btn-ghost:hover{color:var(--text);background:var(--surface-2)}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn-row-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:clamp(20px,5vw,28px);margin-bottom:16px}
+.card.accent{position:relative;overflow:hidden}
+.card.accent::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:var(--text);opacity:0.3}
+.card-label{font-family:var(--font-mono);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:0.14em;color:var(--dim);margin-bottom:14px}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.stats-grid.col3{grid-template-columns:repeat(3,1fr)}
+.stats-grid.col4{grid-template-columns:repeat(4,1fr)}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+.stat-label{font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-bottom:4px;font-weight:500;text-transform:uppercase;letter-spacing:0.08em}
+.stat-val{font-family:var(--font-num);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-0.03em;color:var(--text)}
+.stat-val.success{color:var(--success)}
+.stat-val.danger{color:var(--danger)}
+.stat-val.warning{color:var(--warning)}
+.section-title{font-family:var(--font-mono);font-size:11px;font-weight:500;color:var(--dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:10px;padding-top:8px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:var(--radius);font-size:13px;font-weight:500;opacity:0;pointer-events:none;transition:opacity var(--duration) var(--ease),transform var(--duration) var(--ease);z-index:100;font-family:var(--font-sans)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.footer{margin-top:auto;padding-top:24px;font-family:var(--font-mono);font-size:11px;color:var(--dim-2);text-align:center;letter-spacing:0.06em}
+.footer a{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--border)}
+.footer a:hover{color:var(--text);border-color:var(--text)}
+.share-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
+
+.trow{display:grid;grid-template-columns:1fr 80px 32px;gap:6px;align-items:center}
+.trow .input-wrap input{height:42px;padding:0 10px;font-size:14px}
+.trow .x{width:32px;height:42px;display:grid;place-items:center;border-radius:var(--radius-sm);color:var(--dim-2);font-family:var(--font-mono)}
+.trow .x:hover{background:var(--surface-2);color:var(--danger)}
+.agenda-line{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px dashed var(--border);gap:14px;font-size:14px}
+.agenda-line:last-child{border-bottom:none}
+.agenda-time{font-family:var(--font-num);font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;flex-shrink:0}
+.agenda-name{color:var(--text);flex:1}
+.agenda-dur{font-family:var(--font-mono);font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:0.06em;flex-shrink:0}
+@media print{
+  body{background:#fff}.topbar,.btn,.btn-row,.share-row,.field,.section-title,#topics,.toast,.footer{display:none!important}
+  .card.accent{border:none;padding:0}.app{padding:20px}.hero{margin-bottom:20px}
+}
+
+</style>
+</head>
+<body>
+<div class="app">
+<div class="topbar">
+<div class="brand">
+<div class="brand-mark">A</div>
+<div>アジェンダ<div class="brand-meta">AGENDA / BUILDER</div></div>
+</div>
+<a href="https://otsu-dev-portal.vercel.app" class="icon-btn" title="ポータルへ" aria-label="ポータル">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+</a>
+</div>
+<div class="hero">
+<div class="hero-eyebrow">MEETING / AGENDA BUILDER</div>
+<h1>時間が見える<br>会議アジェンダ</h1>
+<p>各トピックの所要分を入れると、開始時刻からの時系列を自動生成。90分超で警告が出ます。</p>
+</div>
+
+<div class="field">
+<div class="field-label"><span>会議名</span><span class="req">任意</span></div>
+<div class="input-wrap"><input type="text" id="title" placeholder="例：定例ミーティング" maxlength="40"></div>
+</div>
+<div class="field">
+<div class="field-label"><span>開始時刻</span></div>
+<div class="input-wrap"><input type="time" id="start" value="13:00"></div>
+</div>
+<div class="section-title">トピック</div>
+<div id="topics" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px"></div>
+<div class="btn-row" style="margin-bottom:18px">
+<button class="btn btn-secondary" id="add">トピック追加</button>
+<button class="btn btn-secondary" id="preset">テンプレ読込</button>
+</div>
+<div class="card accent" id="agendaOut">
+<div class="card-label" id="outTitle">アジェンダ</div>
+<div id="agenda"></div>
+<div id="totalLine" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-family:var(--font-mono);font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:0.06em"></div>
+</div>
+<div class="btn-row" style="margin-top:12px">
+<button class="btn btn-secondary" id="copy">テキストコピー</button>
+<button class="btn btn-secondary" id="print">印刷</button>
+</div>
+
+<div class="footer">乙＠開発 / otsu_dev — 100本Webアプリチャレンジ #97</div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const $$=s=>document.querySelectorAll(s);
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(()=>t.classList.remove('show'),1800)}
+async function copyText(text){try{await navigator.clipboard.writeText(text);toast('コピーしました');}catch(e){toast('コピーに失敗しました');}}
+function shareX(text,url){const u='https://twitter.com/intent/tweet?text='+encodeURIComponent(text)+(url?'&url='+encodeURIComponent(url):'');window.open(u,'_blank','noopener');}
+
+const KEY='agenda-builder-v1';
+let topics=JSON.parse(localStorage.getItem(KEY)||'[]');
+const cfg=JSON.parse(localStorage.getItem(KEY+':cfg')||'{}');
+if(cfg.title)$('#title').value=cfg.title;if(cfg.start)$('#start').value=cfg.start;
+function save(){localStorage.setItem(KEY,JSON.stringify(topics));localStorage.setItem(KEY+':cfg',JSON.stringify({title:$('#title').value,start:$('#start').value}));}
+function render(){
+  const wrap=$('#topics');wrap.innerHTML='';
+  topics.forEach((t,i)=>{
+    const r=document.createElement('div');r.className='trow';
+    r.innerHTML=`<div class="input-wrap"><input type="text" value="${t.name||''}" placeholder="議題" data-i="${i}" data-k="name" maxlength="40"></div>
+    <div class="input-wrap num"><input type="number" value="${t.min||10}" min="1" max="120" data-i="${i}" data-k="min"></div>
+    <button class="x" data-rm="${i}">×</button>`;
+    wrap.appendChild(r);
+  });
+  wrap.querySelectorAll('input').forEach(inp=>inp.oninput=()=>{const i=+inp.dataset.i;const k=inp.dataset.k;topics[i][k]=k==='min'?(parseInt(inp.value)||0):inp.value;save();render2();});
+  wrap.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{topics.splice(+b.dataset.rm,1);save();render();});
+  render2();
+}
+function render2(){
+  const start=$('#start').value||'13:00';
+  const[sh,sm]=start.split(':').map(Number);
+  let cur=sh*60+sm;
+  const out=$('#agenda');out.innerHTML='';
+  let total=0;
+  topics.forEach(t=>{
+    const h=Math.floor(cur/60)%24,m=cur%60;
+    const tStr=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+    const line=document.createElement('div');line.className='agenda-line';
+    line.innerHTML=`<span class="agenda-time">${tStr}</span><span class="agenda-name">${t.name||'(未入力)'}</span><span class="agenda-dur">${t.min||0}分</span>`;
+    out.appendChild(line);
+    cur+=(t.min||0);total+=(t.min||0);
+  });
+  if(topics.length){
+    const eh=Math.floor(cur/60)%24,em=cur%60;
+    const eStr=String(eh).padStart(2,'0')+':'+String(em).padStart(2,'0');
+    const warn = total>90 ? `<span style="color:var(--warning)">長すぎる可能性 (${total}分)</span>` : `合計 ${total}分`;
+    $('#totalLine').innerHTML=`終了予定 ${eStr} / ${warn}`;
+  } else {
+    $('#totalLine').innerHTML='トピックを追加してください';
+  }
+  $('#outTitle').textContent = $('#title').value || 'アジェンダ';
+}
+$('#add').onclick=()=>{topics.push({name:'',min:10});save();render();};
+$('#preset').onclick=()=>{topics=[{name:'前回の振り返り',min:5},{name:'進捗共有',min:15},{name:'課題の共有・議論',min:20},{name:'次のアクション決定',min:8},{name:'クロージング',min:2}];save();render();};
+['#title','#start'].forEach(s=>$(s).addEventListener('input',()=>{save();render2();}));
+$('#copy').onclick=()=>{
+  const lines=[];lines.push('# '+($('#title').value||'アジェンダ'));lines.push('開始: '+$('#start').value);lines.push('');
+  const start=$('#start').value||'13:00';const[sh,sm]=start.split(':').map(Number);let cur=sh*60+sm;
+  topics.forEach(t=>{const h=Math.floor(cur/60)%24,m=cur%60;lines.push(`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}  ${t.name||'(未入力)'} (${t.min||0}分)`);cur+=(t.min||0);});
+  copyText(lines.join('\n'));
+};
+$('#print').onclick=()=>window.print();
+if(topics.length===0)topics=[{name:'',min:10}];
+render();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "agenda-builder",
+  "version": "1.0.0",
+  "description": "トピック＋分配分を入力するだけで、開始時刻からの時系列アジェンダを生成。印刷対応。",
+  "scripts": {
+    "dev": "npx serve public",
+    "start": "npx serve public"
+  }
+}
